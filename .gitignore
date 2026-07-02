@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+
+# Données locales générées à l'exécution
+data/
+public/uploads/*
+!public/uploads/.gitkeep
