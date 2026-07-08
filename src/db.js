@@ -62,6 +62,7 @@ export function createCarte(data) {
     fichierOriginal: data.fichierOriginal || null,
     position: data.position || { x: 0, y: 0 },
     enfants: Array.isArray(data.enfants) ? data.enfants : [],
+    notesStructurees: null,
     dateCreation: new Date().toISOString(),
   };
   cartes.push(carte);

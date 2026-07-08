@@ -1,16 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from './api.js';
 import CanvasAccueil from './CanvasAccueil.jsx';
-import MiniCanvas from './MiniCanvas.jsx';
 
 export default function App() {
   const [cartes, setCartes] = useState([]);
   const [domaines, setDomaines] = useState([]);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState(null);
-
-  // Vue courante : null = accueil, sinon l'id de la carte ouverte (mini-canvas).
-  const [carteOuverte, setCarteOuverte] = useState(null);
 
   const rechargerCartes = useCallback(async () => {
     setCartes(await api.listCartes());
@@ -44,6 +40,13 @@ export default function App() {
     return carte;
   }, []);
 
+  // Met à jour une carte dans l'état local sans appel réseau : utilisé quand
+  // le backend a déjà persisté le changement lui-même (ex. cache des notes
+  // structurées par l'IA lors de l'ouverture immersive).
+  const majCarteLocale = useCallback((id, patch) => {
+    setCartes((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)));
+  }, []);
+
   const supprimerCarte = useCallback(async (id) => {
     await api.deleteCarte(id);
     setCartes((prev) => prev.filter((c) => c.id !== id));
@@ -69,27 +72,13 @@ export default function App() {
     );
   }
 
-  const carte = carteOuverte
-    ? cartes.find((c) => c.id === carteOuverte)
-    : null;
-
-  if (carte) {
-    return (
-      <MiniCanvas
-        carte={carte}
-        onRetour={() => setCarteOuverte(null)}
-        onMaj={majCarte}
-      />
-    );
-  }
-
   return (
     <CanvasAccueil
       cartes={cartes}
       domaines={domaines}
-      onOuvrirCarte={setCarteOuverte}
       onAjouterCarte={ajouterCarte}
       onMajCarte={majCarte}
+      onMajCarteLocale={majCarteLocale}
       onSupprimerCarte={supprimerCarte}
       onAjouterDomaine={ajouterDomaine}
     />

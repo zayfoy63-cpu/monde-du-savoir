@@ -8,7 +8,7 @@ import fs from 'fs';
 
 import * as db from './db.js';
 import { extraireTexte } from './extraction.js';
-import { analyserTexte } from './ai.js';
+import { analyserTexte, structurerNotes } from './ai.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const UPLOADS_DIR = path.join(__dirname, '..', 'public', 'uploads');
@@ -73,6 +73,23 @@ router.delete('/cartes/:id', wrap(async (req, res) => {
   const ok = db.deleteCarte(req.params.id);
   if (!ok) return res.status(404).json({ erreur: 'Carte introuvable' });
   res.status(204).end();
+}));
+
+// Ouverture immersive (phase 2) : réécrit le contenu d'une carte "document" en
+// notes Markdown structurées via l'IA, une seule fois (résultat mis en cache
+// dans la carte).
+router.post('/cartes/:id/structurer', wrap(async (req, res) => {
+  const carte = db.getCarte(req.params.id);
+  if (!carte) return res.status(404).json({ erreur: 'Carte introuvable' });
+  if (carte.notesStructurees) {
+    return res.json({ notesStructurees: carte.notesStructurees });
+  }
+  if (!carte.contenu || !carte.contenu.trim()) {
+    return res.status(400).json({ erreur: 'Aucun contenu à structurer' });
+  }
+  const notesStructurees = await structurerNotes(carte.contenu);
+  db.updateCarte(carte.id, { notesStructurees });
+  res.json({ notesStructurees });
 }));
 
 // ---- Import de document (2B) ----

@@ -6,8 +6,11 @@ import { CarteShapeUtil, carteBus } from './carteShape.jsx';
 import CreationCarte from './CreationCarte.jsx';
 import PanneauDomaines from './PanneauDomaines.jsx';
 import BarreRecherche from './BarreRecherche.jsx';
+import CarteImmersive from './CarteImmersive.jsx';
 
 const shapeUtils = [CarteShapeUtil];
+
+const DUREE_ZOOM = 500;
 
 function idDeCarte(carteId) {
   return createShapeId(`carte-${carteId}`);
@@ -16,9 +19,9 @@ function idDeCarte(carteId) {
 export default function CanvasAccueil({
   cartes,
   domaines,
-  onOuvrirCarte,
   onAjouterCarte,
   onMajCarte,
+  onMajCarteLocale,
   onSupprimerCarte,
   onAjouterDomaine,
 }) {
@@ -27,19 +30,78 @@ export default function CanvasAccueil({
   const [creation, setCreation] = useState(null); // { mode, position }
   const [domainesMasques, setDomainesMasques] = useState(() => new Set());
 
+  // Ouverture immersive (Phase 2) : id de la carte affichée en plein écran,
+  // et caméra sauvegardée pour y revenir exactement au retour.
+  const [carteImmersiveId, setCarteImmersiveId] = useState(null);
+  const camAvantImmersion = useRef(null);
+
   const domaineParId = useMemo(() => {
     const m = new Map();
     for (const d of domaines) m.set(d.id, d);
     return m;
   }, [domaines]);
 
-  // Double-clic sur une carte → ouvre son mini-canvas.
+  // Double-clic sur une carte → zoom immersif type Prezi, puis affichage du contenu.
+  const ouvrirImmersion = useCallback(
+    (carteId) => {
+      if (!editor) {
+        console.warn('ouvrirImmersion: editor pas encore monté, abandon');
+        return;
+      }
+      if (carteImmersiveId) {
+        console.warn('ouvrirImmersion: une immersion est déjà ouverte, abandon');
+        return;
+      }
+      const shapeId = idDeCarte(carteId);
+      const bounds = editor.getShapePageBounds(shapeId);
+      if (!bounds) {
+        console.warn('ouvrirImmersion: aucune forme trouvée pour', shapeId, '- abandon');
+        return;
+      }
+      camAvantImmersion.current = editor.getCamera();
+      editor.select(shapeId);
+      console.log('zoom lancé');
+      editor.zoomToBounds(bounds, { animation: { duration: DUREE_ZOOM } });
+      window.setTimeout(() => {
+        console.log('affichage contenu');
+        setCarteImmersiveId(carteId);
+      }, DUREE_ZOOM + 20);
+    },
+    [editor, carteImmersiveId]
+  );
+
+  const fermerImmersion = useCallback(() => {
+    setCarteImmersiveId(null);
+    if (!editor) return;
+    if (camAvantImmersion.current) {
+      editor.setCamera(camAvantImmersion.current, { animation: { duration: 400 } });
+      camAvantImmersion.current = null;
+    } else {
+      editor.zoomToFit({ animation: { duration: 400 } });
+    }
+  }, [editor]);
+
   useEffect(() => {
-    carteBus.ouvrirCarte = (carteId) => onOuvrirCarte(carteId);
+    carteBus.ouvrirCarte = (carteId) => ouvrirImmersion(carteId);
     return () => {
       carteBus.ouvrirCarte = null;
     };
-  }, [onOuvrirCarte]);
+  }, [ouvrirImmersion]);
+
+  // Si la carte ouverte disparaît (suppression), referme la vue immersive.
+  const carteImmersive = carteImmersiveId
+    ? cartes.find((c) => c.id === carteImmersiveId)
+    : null;
+  useEffect(() => {
+    if (carteImmersiveId && !carteImmersive) {
+      console.warn(
+        'carteImmersiveId défini mais introuvable dans cartes[] :',
+        carteImmersiveId,
+        '- fermeture'
+      );
+      setCarteImmersiveId(null);
+    }
+  }, [carteImmersiveId, carteImmersive]);
 
   // Réconcilie les formes tldraw avec la liste des cartes.
   useEffect(() => {
@@ -143,7 +205,7 @@ export default function CanvasAccueil({
 
   const positionCentre = useCallback(() => {
     if (!editor) return { x: 0, y: 0 };
-    const c = editor.getViewportPageCenter();
+    const c = editor.getViewportPageBounds().center;
     return { x: Math.round(c.x - 120), y: Math.round(c.y - 65) };
   }, [editor]);
 
@@ -179,6 +241,7 @@ export default function CanvasAccueil({
         shapeUtils={shapeUtils}
         onMount={setEditor}
         components={{ DebugMenu: null, DebugPanel: null }}
+        options={{ createTextOnCanvasDoubleClick: false }}
       />
 
       {/* Superpositions */}
@@ -224,6 +287,15 @@ export default function CanvasAccueil({
           onAjouterCarte={onAjouterCarte}
           onAjouterDomaine={onAjouterDomaine}
           onClose={() => setCreation(null)}
+        />
+      )}
+
+      {carteImmersive && (
+        <CarteImmersive
+          carte={carteImmersive}
+          onRetour={fermerImmersion}
+          onMaj={onMajCarte}
+          onMajLocale={onMajCarteLocale}
         />
       )}
     </div>

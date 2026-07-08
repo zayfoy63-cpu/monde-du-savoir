@@ -29,6 +29,7 @@ export const api = {
   updateCarte: (id, patch) =>
     req(`/api/cartes/${id}`, { ...json(patch), method: 'PUT' }),
   deleteCarte: (id) => req(`/api/cartes/${id}`, { method: 'DELETE' }),
+  structurerCarte: (id) => req(`/api/cartes/${id}/structurer`, { method: 'POST' }),
 
   // Domaines
   listDomaines: () => req('/api/domaines'),

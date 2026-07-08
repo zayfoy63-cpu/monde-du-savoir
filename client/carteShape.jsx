@@ -58,8 +58,13 @@ export class CarteShapeUtil extends BaseBoxShapeUtil {
         <div
           className="carte-noeud"
           onDoubleClick={(e) => {
+            console.log('double-clic détecté sur carte', carteId);
             e.stopPropagation();
-            carteBus.ouvrirCarte?.(carteId);
+            if (!carteBus.ouvrirCarte) {
+              console.warn('carteBus.ouvrirCarte non défini (CanvasAccueil pas encore monté ?)');
+              return;
+            }
+            carteBus.ouvrirCarte(carteId);
           }}
           style={{
             width: '100%',
